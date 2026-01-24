@@ -1,3 +1,10 @@
+npx expo install expo-camera
+npx expo install expo-image-manipulator
+npx expo install expo-image-picker
+npx expo install @tensorflow/tfjs @tensorflow/tfjs-react-native dont work
+npx expo install expo-gl
+npm install axios
+
 # Welcome to your Expo app 👋
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
