@@ -1,46 +1,45 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import axios from 'axios';
+import * as FileSystem from 'expo-file-system/legacy';
 
-// Translation dictionary - add more as needed
-const translations: { [key: string]: string } = {
+// Small dictionary for common objects with natural Polish words
+const commonTranslations: { [key: string]: string } = {
   'pen': 'długopis',
   'pencil': 'ołówek',
   'book': 'książka',
   'cup': 'kubek',
+  'mug': 'kubek',
   'phone': 'telefon',
+  'remote control': 'pilot',
+  'remote': 'pilot',
   'computer': 'komputer',
-  'keyboard': 'klawiatura',
+  'laptop': 'laptop',
   'mouse': 'mysz',
+  'keyboard': 'klawiatura',
   'bottle': 'butelka',
   'glass': 'szklanka',
-  'table': 'stół',
-  'chair': 'krzesło',
-  'laptop': 'laptop',
-  'monitor': 'monitor',
-  'notebook': 'notatnik',
-  'bag': 'torba',
   'watch': 'zegarek',
-  'headphones': 'słuchawki',
   'camera': 'aparat',
-  'lamp': 'lampa',
-  'door': 'drzwi',
-  'window': 'okno',
-  'plant': 'roślina',
-  'shoe': 'but',
-  'sock': 'skarpeta',
-  'shirt': 'koszula',
-  'hat': 'kapelusz',
-  'umbrella': 'parasol',
-  'backpack': 'plecak',
-  'wallet': 'portfel',
 };
+
+// Load API credentials from environment variables
+const IMAGGA_API_KEY = process.env.EXPO_PUBLIC_IMAGGA_API_KEY || '';
+const IMAGGA_API_SECRET = process.env.EXPO_PUBLIC_IMAGGA_API_SECRET || '';
+const DEEPL_API_KEY = process.env.EXPO_PUBLIC_DEEPL_API_KEY || '';
+
+interface Detection {
+  name: string;
+  confidence: number;
+}
 
 export default function ObjectScanner() {
   const [permission, requestPermission] = useCameraPermissions();
-  const [detectedObject, setDetectedObject] = useState<string | null>(null);
+  const [detectedObjects, setDetectedObjects] = useState<Detection[]>([]);
+  const [selectedObject, setSelectedObject] = useState<string | null>(null);
+  const [polishTranslation, setPolishTranslation] = useState<string>('');
   const [isScanning, setIsScanning] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
   const cameraRef = useRef<CameraView>(null);
 
   if (!permission) {
@@ -61,17 +60,12 @@ export default function ObjectScanner() {
   const analyzeImage = async (uri: string) => {
     setIsScanning(true);
     try {
-      // We'll use Imagga API - you need to sign up for free at https://imagga.com
-      // For now, let's simulate the detection for testing
-      
-      // SIMULATION MODE - Replace with real API call later
-      const mockDetection = await simulateDetection();
-      
-      setDetectedObject(mockDetection);
-      setIsScanning(false);
-      
-      // TODO: Replace simulation with real API call:
-      /*
+      if (!IMAGGA_API_KEY || !IMAGGA_API_SECRET) {
+        Alert.alert('Error', 'Imagga API credentials not set. Please check your .env file');
+        setIsScanning(false);
+        return;
+      }
+
       const formData = new FormData();
       formData.append('image', {
         uri: uri,
@@ -79,37 +73,45 @@ export default function ObjectScanner() {
         name: 'photo.jpg',
       } as any);
 
-      const response = await axios.post(
-        'https://api.imagga.com/v2/tags',
-        formData,
-        {
-          auth: {
-            username: 'YOUR_API_KEY',
-            password: 'YOUR_API_SECRET'
-          }
-        }
-      );
+      const authHeader = 'Basic ' + btoa(`${IMAGGA_API_KEY}:${IMAGGA_API_SECRET}`);
 
-      const tags = response.data.result.tags;
-      if (tags && tags.length > 0) {
-        const topTag = tags[0].tag.en.toLowerCase();
-        setDetectedObject(topTag);
+      const response = await fetch('https://api.imagga.com/v2/tags', {
+        method: 'POST',
+        headers: {
+          'Authorization': authHeader,
+        },
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      console.log('Imagga Response:', JSON.stringify(result, null, 2));
+
+      if (result.result && result.result.tags && result.result.tags.length > 0) {
+        const tags = result.result.tags;
+        
+        // Get top 5 detections
+        const topDetections: Detection[] = tags.slice(0, 5).map((t: any) => ({
+          name: t.tag.en.toLowerCase(),
+          confidence: t.confidence,
+        }));
+        
+        console.log('Top detections:', topDetections.map(d => `${d.name} (${d.confidence.toFixed(1)}%)`));
+        
+        setDetectedObjects(topDetections);
+      } else if (result.status && result.status.type === 'error') {
+        Alert.alert('API Error', result.status.text || 'Failed to analyze image');
+        console.error('API Error:', result);
+      } else {
+        Alert.alert('Error', 'Could not detect object. Try again!');
+        console.error('API Response:', result);
       }
-      */
     } catch (error) {
       console.error('Error analyzing image:', error);
+      Alert.alert('Error', 'Failed to analyze image. Check your internet connection!');
+    } finally {
       setIsScanning(false);
     }
-  };
-
-  const simulateDetection = (): Promise<string> => {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const objects = Object.keys(translations);
-        const randomObject = objects[Math.floor(Math.random() * objects.length)];
-        resolve(randomObject);
-      }, 1500);
-    });
   };
 
   const takePicture = async () => {
@@ -121,13 +123,78 @@ export default function ObjectScanner() {
     }
   };
 
+  const selectObject = async (objectName: string) => {
+    setSelectedObject(objectName);
+    setIsTranslating(true);
+    const translation = await getPolishTranslation(objectName);
+    setPolishTranslation(translation);
+    setIsTranslating(false);
+  };
+
   const resetDetection = () => {
-    setDetectedObject(null);
+    setDetectedObjects([]);
+    setSelectedObject(null);
+    setPolishTranslation('');
+  };
+
+  const getPolishTranslation = async (englishWord: string): Promise<string> => {
+    const word = englishWord.toLowerCase().trim();
+    
+    if (commonTranslations[word]) {
+      console.log('Using dictionary translation:', commonTranslations[word]);
+      return commonTranslations[word];
+    }
+    
+    if (DEEPL_API_KEY) {
+      try {
+        console.log('Translating word with DeepL:', englishWord);
+        
+        const response = await fetch('https://api-free.deepl.com/v2/translate', {
+          method: 'POST',
+          headers: {
+            'Authorization': `DeepL-Auth-Key ${DEEPL_API_KEY}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: `text=${encodeURIComponent(englishWord)}&target_lang=PL&source_lang=EN`,
+        });
+
+        const result = await response.json();
+        
+        if (result.translations && result.translations.length > 0) {
+          const translation = result.translations[0].text;
+          console.log('DeepL translation successful:', translation);
+          return translation;
+        }
+      } catch (error) {
+        console.error('DeepL translation error:', error);
+      }
+    }
+    
+    try {
+      console.log('Using fallback translation (MyMemory):', englishWord);
+      
+      const response = await fetch(
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(englishWord)}&langpair=en|pl`
+      );
+
+      const result = await response.json();
+      
+      if (result.responseData && result.responseData.translatedText) {
+        let translation = decodeURIComponent(result.responseData.translatedText);
+        translation = translation.trim();
+        console.log('Fallback translation successful:', translation);
+        return translation;
+      }
+    } catch (error) {
+      console.error('Fallback translation error:', error);
+    }
+    
+    return 'Błąd tłumaczenia';
   };
 
   return (
     <View style={styles.container}>
-      {!detectedObject ? (
+      {detectedObjects.length === 0 ? (
         <>
           <CameraView 
             style={styles.camera} 
@@ -154,33 +221,65 @@ export default function ObjectScanner() {
                 <View style={styles.captureButtonInner} />
               )}
             </TouchableOpacity>
+            {isScanning && (
+              <Text style={styles.scanningText}>Analyzing...</Text>
+            )}
           </View>
         </>
-      ) : (
+      ) : selectedObject ? (
         <View style={styles.resultContainer}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Detected Object</Text>
+            <Text style={styles.cardTitle}>✓ Translation</Text>
             
             <View style={styles.translationBox}>
-              <Text style={styles.englishLabel}>English:</Text>
+              <Text style={styles.englishLabel}>🇬🇧 English:</Text>
               <Text style={styles.englishText}>
-                {detectedObject.charAt(0).toUpperCase() + detectedObject.slice(1)}
+                {selectedObject.charAt(0).toUpperCase() + selectedObject.slice(1)}
               </Text>
             </View>
 
             <View style={styles.divider} />
 
             <View style={styles.translationBox}>
-              <Text style={styles.polishLabel}>Polish:</Text>
-              <Text style={styles.polishText}>
-                {translations[detectedObject] || 'Translation not available'}
-              </Text>
+              <Text style={styles.polishLabel}>🇵🇱 Polski:</Text>
+              {isTranslating ? (
+                <ActivityIndicator color="#2196F3" size="small" />
+              ) : (
+                <Text style={styles.polishText}>
+                  {polishTranslation || 'Tłumaczenie niedostępne'}
+                </Text>
+              )}
             </View>
 
             <TouchableOpacity style={styles.scanAgainButton} onPress={resetDetection}>
-              <Text style={styles.scanAgainText}>Scan Again</Text>
+              <Text style={styles.scanAgainText}>🔄 Scan Again</Text>
             </TouchableOpacity>
           </View>
+        </View>
+      ) : (
+        <View style={styles.selectionContainer}>
+          <Text style={styles.selectionTitle}>Select the correct object:</Text>
+          <ScrollView style={styles.optionsList}>
+            {detectedObjects.map((detection, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.optionButton}
+                onPress={() => selectObject(detection.name)}
+              >
+                <View style={styles.optionContent}>
+                  <Text style={styles.optionText}>
+                    {detection.name.charAt(0).toUpperCase() + detection.name.slice(1)}
+                  </Text>
+                  <Text style={styles.confidenceText}>
+                    {detection.confidence.toFixed(0)}%
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          <TouchableOpacity style={styles.retryButton} onPress={resetDetection}>
+            <Text style={styles.retryText}>↻ Try Again</Text>
+          </TouchableOpacity>
         </View>
       )}
     </View>
@@ -241,6 +340,65 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     backgroundColor: '#fff',
+  },
+  scanningText: {
+    color: '#fff',
+    fontSize: 16,
+    marginTop: 10,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    padding: 8,
+    borderRadius: 8,
+  },
+  selectionContainer: {
+    flex: 1,
+    backgroundColor: '#1a1a1a',
+    padding: 20,
+  },
+  selectionTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 20,
+    marginTop: 40,
+    textAlign: 'center',
+  },
+  optionsList: {
+    flex: 1,
+  },
+  optionButton: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    marginBottom: 12,
+    padding: 20,
+    borderWidth: 2,
+    borderColor: '#444',
+  },
+  optionContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  optionText: {
+    fontSize: 20,
+    color: '#fff',
+    fontWeight: '600',
+  },
+  confidenceText: {
+    fontSize: 16,
+    color: '#4CAF50',
+    fontWeight: 'bold',
+  },
+  retryButton: {
+    backgroundColor: '#444',
+    padding: 15,
+    borderRadius: 10,
+    marginTop: 10,
+    alignItems: 'center',
+  },
+  retryText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
   resultContainer: {
     flex: 1,

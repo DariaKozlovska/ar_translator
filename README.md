@@ -1,9 +1,18 @@
 npx expo install expo-camera
 npx expo install expo-image-manipulator
 npx expo install expo-image-picker
-npx expo install @tensorflow/tfjs @tensorflow/tfjs-react-native dont work
 npx expo install expo-gl
 npm install axios
+npx expo install expo-file-system
+npm install dotenv
+npx expo install expo-constants
+npm install @google-cloud/translate
+npm install @vitalets/google-translate-api
+
+npm install @react-native-async-storage/async-storage@^1.17.11 --legacy-peer-deps
+
+.env -> your api key from clarifai 
+EXPO_PUBLIC_CLARIFAI_API_KEY=Your_Actual_API_Key_Here
 
 # Welcome to your Expo app 👋
 
