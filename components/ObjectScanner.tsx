@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import TranslationCard from '@/components/TranslationCard';
 
 // Small dictionary for common objects with natural Polish words
 const commonTranslations: { [key: string]: string } = {
@@ -129,12 +131,54 @@ export default function ObjectScanner() {
     const translation = await getPolishTranslation(objectName);
     setPolishTranslation(translation);
     setIsTranslating(false);
+    
+    // Save to history
+    await saveToHistory(objectName, translation);
   };
 
   const resetDetection = () => {
     setDetectedObjects([]);
     setSelectedObject(null);
     setPolishTranslation('');
+  };
+
+  const saveToHistory = async (english: string, polish: string) => {
+    try {
+      console.log('Starting to save to history:', english, '->', polish);
+      
+      // Load existing history
+      const historyData = await AsyncStorage.getItem('@translation_history');
+      console.log('Existing history data:', historyData);
+      
+      const history = historyData ? JSON.parse(historyData) : [];
+      console.log('Parsed history length:', history.length);
+      
+      // Add new item at the beginning
+      const newItem = {
+        id: Date.now().toString(),
+        english: english,
+        polish: polish,
+        timestamp: Date.now(),
+      };
+      
+      console.log('New item to save:', newItem);
+      
+      // Add to start of array and limit to 100 items
+      const updatedHistory = [newItem, ...history].slice(0, 100);
+      console.log('Updated history length:', updatedHistory.length);
+      
+      // Save back to storage
+      await AsyncStorage.setItem('@translation_history', JSON.stringify(updatedHistory));
+      console.log('Successfully saved to AsyncStorage');
+      
+      // Verify it was saved
+      const verification = await AsyncStorage.getItem('@translation_history');
+      console.log('Verification - data is now:', verification ? 'SAVED' : 'NOT SAVED');
+      
+    } catch (error) {
+      console.error('Error saving to history:', error);
+      Alert.alert('Error', 'Failed to save to history');
+    }
   };
 
   const getPolishTranslation = async (englishWord: string): Promise<string> => {
@@ -227,35 +271,14 @@ export default function ObjectScanner() {
           </View>
         </>
       ) : selectedObject ? (
-        <View style={styles.resultContainer}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>✓ Translation</Text>
-            
-            <View style={styles.translationBox}>
-              <Text style={styles.englishLabel}>🇬🇧 English:</Text>
-              <Text style={styles.englishText}>
-                {selectedObject.charAt(0).toUpperCase() + selectedObject.slice(1)}
-              </Text>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.translationBox}>
-              <Text style={styles.polishLabel}>🇵🇱 Polski:</Text>
-              {isTranslating ? (
-                <ActivityIndicator color="#2196F3" size="small" />
-              ) : (
-                <Text style={styles.polishText}>
-                  {polishTranslation || 'Tłumaczenie niedostępne'}
-                </Text>
-              )}
-            </View>
-
-            <TouchableOpacity style={styles.scanAgainButton} onPress={resetDetection}>
-              <Text style={styles.scanAgainText}>🔄 Scan Again</Text>
-            </TouchableOpacity>
+          <View style={styles.resultContainer}>
+            <TranslationCard
+              english={selectedObject}
+              polish={polishTranslation || 'Tłumaczenie niedostępne'}
+              loading={isTranslating}
+              onScanAgain={resetDetection}
+            />
           </View>
-        </View>
       ) : (
         <View style={styles.selectionContainer}>
           <Text style={styles.selectionTitle}>Select the correct object:</Text>
@@ -406,65 +429,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     backgroundColor: '#1a1a1a',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 20,
-    padding: 30,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  cardTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#fff',
-    textAlign: 'center',
-    marginBottom: 30,
-  },
-  translationBox: {
-    marginVertical: 15,
-  },
-  englishLabel: {
-    fontSize: 14,
-    color: '#999',
-    marginBottom: 5,
-  },
-  englishText: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#4CAF50',
-  },
-  polishLabel: {
-    fontSize: 14,
-    color: '#999',
-    marginBottom: 5,
-  },
-  polishText: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2196F3',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#444',
-    marginVertical: 20,
-  },
-  scanAgainButton: {
-    marginTop: 30,
-    backgroundColor: '#4CAF50',
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  scanAgainText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
   },
   message: {
     fontSize: 18,
