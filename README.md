@@ -1,66 +1,67 @@
-npx expo install expo-camera
-npx expo install expo-image-manipulator
-npx expo install expo-image-picker
-npx expo install expo-gl
-npm install axios
-npx expo install expo-file-system
-npm install dotenv
-npx expo install expo-constants
-npm install @google-cloud/translate
-npm install @vitalets/google-translate-api
+# Object Scanner & Translator App
 
-npm install @react-native-async-storage/async-storage@^1.17.11 --legacy-peer-deps
+This is a **React Native Expo** project for real-time object scanning and translation. The app allows you to point your camera at objects, detect them using AI APIs, and automatically translate their names from **English to Polish** by default, with the option to select other languages.  
 
-.env -> your api key from clarifai 
-EXPO_PUBLIC_CLARIFAI_API_KEY=Your_Actual_API_Key_Here
+---
 
-# Welcome to your Expo app 👋
+## Features
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+- **Real-time object detection** via camera
+- **Automatic translation** from English to Polish
+- **Optional translation** to multiple languages (Spanish, German, French, Italian)
+- **History tracking** of scanned objects
+- **Clean, modern UI** with language selection and scan-again functionality
 
-## Get started
+---
 
-1. Install dependencies
+## Installation
+
+1. **Clone the repository:**
 
    ```bash
+   git clone https://github.com/DariaKozlovska/ar_translator.git
+   cd ARTranslatorApp
+
+2.	**Install dependencies:**
+
    npm install
-   ```
 
-2. Start the app
+3. **Install Expo and related packages:**
 
-   ```bash
+   npx expo install expo-camera
+   npx expo install expo-image-manipulator
+   npx expo install expo-image-picker
+   npx expo install expo-gl
+   npx expo install expo-file-system
+   npx expo install expo-constants
+
+4.	**Install other npm packages:**
+
+   npm install axios
+   npm install dotenv
+   npm install @google-cloud/translate
+   npm install @vitalets/google-translate-api
+   npm install @react-native-async-storage/async-storage@^1.17.11 --legacy-peer-deps
+
+5.	**Set up environment variables:**
+
+   Create a .env file in root directory. On it paste API keys, in general your .env file should looks like:
+   EXPO_PUBLIC_IMAGGA_API_KEY='your_api_key'
+   EXPO_PUBLIC_IMAGGA_API_SECRET='your_api_key'
+   EXPO_PUBLIC_DEEPL_API_KEY='your_api_key'
+
+   For getting API key you need to registrate on https://imagga.com/ and https://www.deepl.com/pl/translator
+
+---
+**Running the App** 
+   Start the development server:
+   
    npx expo start
-   ```
 
-In the output, you'll find options to open the app in a
+   You can open the app on:
+	•	Android Emulator
+	•	iOS Simulator
+	•	Expo Go (limited functionality)
+	•	Development Build (recommended for full camera access)
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The first time you run the app, it will ask for camera permissions. Grant them to use object scanning.

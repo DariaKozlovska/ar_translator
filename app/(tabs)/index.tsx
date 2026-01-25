@@ -60,7 +60,7 @@ export default function ObjectScanner() {
 
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
+      <View style={styles.permissionContainer}>
         <Text style={styles.message}>We need camera permission</Text>
         <TouchableOpacity style={styles.button} onPress={requestPermission}>
           <Text style={styles.buttonText}>Grant Permission</Text>
@@ -224,6 +224,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  permissionContainer: {
+    flex: 1,
+    justifyContent: 'center',  // centers vertically
+    alignItems: 'center',      // centers horizontally
+    backgroundColor: '#000',   // same background as your app
+    padding: 20,
   },
   camera: {
     flex: 1,
